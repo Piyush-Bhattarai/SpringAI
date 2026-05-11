@@ -82,25 +82,97 @@
             from { transform: translateY(20px); opacity: 0; }
             to { transform: translateY(0); opacity: 1; }
         }
+        
+        .streaming-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            background-color: #00ff00;
+            border-radius: 50%;
+            margin-left: 10px;
+            animation: pulse 1s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
     </style>
 </head>
 <body>
 <div class="chat-container">
     <h1 class="text-center mb-4" style="color: #ddd;">AI Chat</h1>
-    <div class="chat-box">
+    <div class="chat-box" id="chatBox">
         <div th:if="${response}">
             <p class="message"><strong>You:</strong> <span th:text="${prompt}"></span></p>
             <p class="message"><strong>AI:</strong> <span th:text="${response}"></span></p>
         </div>
     </div>
-    <form th:action="@{/ai/prompt}" method="get" class="chat-input">
+    <form id="chatForm" class="chat-input">
         <div class="input-group">
-            <input type="text" name="prompt" class="form-control" placeholder="Enter your prompt" style="background-color: #444; color: #ddd; border-color: #666;">
+            <input type="text" id="promptInput" name="prompt" class="form-control" placeholder="Enter your prompt" style="background-color: #444; color: #ddd; border-color: #666;">
             <div class="input-group-append">
                 <button type="submit" class="btn btn-primary">Send</button>
             </div>
         </div>
     </form>
 </div>
+
+<script>
+    const chatForm = document.getElementById('chatForm');
+    const promptInput = document.getElementById('promptInput');
+    const chatBox = document.getElementById('chatBox');
+    
+    chatForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const prompt = promptInput.value.trim();
+        if (!prompt) return;
+        
+        // Clear previous messages
+        chatBox.innerHTML = '';
+        
+        // Add user message
+        const userMsg = document.createElement('p');
+        userMsg.className = 'message';
+        userMsg.innerHTML = '<strong>You:</strong> <span>' + escapeHtml(prompt) + '</span>';
+        chatBox.appendChild(userMsg);
+        
+        // Create AI response container
+        const aiMsg = document.createElement('p');
+        aiMsg.className = 'message';
+        aiMsg.innerHTML = '<strong>AI:</strong> <span id="aiResponse"></span><span class="streaming-indicator" id="streamingIndicator"></span>';
+        chatBox.appendChild(aiMsg);
+        
+        const responseSpan = document.getElementById('aiResponse');
+        let fullResponse = '';
+        
+        // Use Server-Sent Events for streaming response
+        const eventSource = new EventSource('/ai/prompt?prompt=' + encodeURIComponent(prompt));
+        
+        eventSource.onmessage = function(event) {
+            fullResponse += event.data;
+            responseSpan.textContent = fullResponse;
+            chatBox.scrollTop = chatBox.scrollHeight;
+        };
+        
+        eventSource.onerror = function() {
+            document.getElementById('streamingIndicator').remove();
+            eventSource.close();
+        };
+        
+        eventSource.addEventListener('complete', function() {
+            document.getElementById('streamingIndicator').remove();
+            eventSource.close();
+        });
+        
+        promptInput.value = '';
+    });
+    
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+</script>
 </body>
 </html>

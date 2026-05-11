@@ -14,7 +14,7 @@
 	<name>spring-ai-3</name>
 	<description>Demo project for Spring ai</description>
 	<properties>
-		<java.version>21</java.version>
+		<java.version>17</java.version>
 		<spring-ai.version>1.0.0-M1</spring-ai.version>
 	</properties>
 	<dependencies>
